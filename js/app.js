@@ -558,14 +558,16 @@
     sceneVideo.currentTime = 0;
     animationMusic.currentTime = 0;
 
-    const videoPlay = sceneVideo.play();
-    const musicPlay = playAnimationMusic();
-
-    Promise.all([videoPlay, musicPlay]).catch(() => {
+    sceneVideo.play().catch((error) => {
+      console.error("Scene video playback failed", error);
       sceneVideo.pause();
       sceneVideo.currentTime = 0;
       stopAnimationMusic();
       showVideoFallback("点一下开始小剧场", "点一下开始小剧场");
+    });
+
+    playAnimationMusic().catch((error) => {
+      console.warn("Animation music autoplay blocked", error);
     });
   }
 
