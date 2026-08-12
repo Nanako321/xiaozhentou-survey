@@ -1,0 +1,20 @@
+.DS_Store
+
+# Remotion video source and generated development artifacts
+video-maker/
+video-maker-assets/
+node_modules/
+**/node_modules/
+out/
+**/out/
+check-*.png
+scene*-v*.mp4
+
+# Local logs and temporary files
+*.log
+tmp/
+temp/
+
+# Source assets kept locally but not needed by the published webpage
+assets/backgrounds/office.jpg
+assets/characters/

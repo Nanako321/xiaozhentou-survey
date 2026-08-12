@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#fff3e4">
+    <title>收集了小枕头想问爸妈的问题</title>
+    <link rel="stylesheet" href="css/style.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <div id="loading" class="loading-screen" aria-live="polite">
+        <div class="loading-card">
+          <div class="loading-mark">♡</div>
+          <p>正在铺好小枕头...</p>
+        </div>
+      </div>
+
+      <header class="topbar" aria-label="问卷提示">
+        <div>
+          <p class="topbar-kicker">想答哪题就答哪题 ♡</p>
+          <p class="topbar-note">不用一次答完，想到什么就点什么 ♡</p>
+        </div>
+      </header>
+
+      <main>
+        <section class="hero-card">
+          <p class="eyebrow">小枕头悄悄话收集站</p>
+          <h1>攒了一些小枕头很想听你们亲自回答的问题</h1>
+          <p>不用认真想很久，凭第一感觉选就好。看到想答的就答 ♡</p>
+        </section>
+
+        <section class="cover-card">
+          <p class="sticker">✦ 给你们留了一些小问题 ✦</p>
+          <h2>从最想回答的那题开始就好</h2>
+          <p>没有必答题。要是一路答到最后，还偷偷藏了一个小彩蛋。</p>
+          <button id="replayScene1" class="replay-button" type="button">先看看第一题 →</button>
+        </section>
+
+        <form id="questionnaire" novalidate>
+          <section class="question-card identity-card" aria-labelledby="identityTitle">
+            <div class="question-heading">
+              <p class="question-number">身份选择</p>
+              <h2 id="identityTitle">你的身份</h2>
+            </div>
+            <div id="identityOptions" class="option-list"></div>
+            <div id="identityOtherWrap" class="other-wrap">
+              <label class="other-label" for="identity_other">其他：</label>
+              <textarea id="identity_other" name="identity_other" placeholder="可以补充具体身份……" rows="3"></textarea>
+            </div>
+            <div id="draftNotice" class="draft-notice" hidden>
+              <p class="draft-title">发现你上次留下的回答 ♡</p>
+              <p id="draftMissingText" class="draft-missing">还有一些题没有回答。</p>
+              <div class="draft-actions">
+                <button id="continueDraft" class="primary-button" type="button">继续补答</button>
+                <button id="restartDraft" class="secondary-button" type="button">重新填写</button>
+              </div>
+            </div>
+          </section>
+
+          <div id="questionsBeforeScene"></div>
+
+          <section id="scene2Gate" class="scene-card scene-card-mid">
+            <p class="scene-label">🎬 第二段小剧场</p>
+            <h2>第二段小剧场</h2>
+            <p>请继续看吧，还有结尾新内容哦~</p>
+            <div class="scene-actions">
+              <button id="playScene2" class="primary-button" type="button">继续看他们怎么说</button>
+              <button id="replayScene2" class="secondary-button" type="button" hidden>重看第二段</button>
+            </div>
+          </section>
+
+          <div id="questionsAfterScene"></div>
+
+          <section class="submit-card">
+            <p class="submit-copy">答到这里就很棒啦 ♡</p>
+            <button class="primary-button" type="submit">就回答这些，交卷！♡</button>
+          </section>
+        </form>
+
+        <section id="scene3" class="scene-card scene-card-locked" hidden>
+          <p class="scene-label">🎬 第三段隐藏小剧场</p>
+          <h2>好像……还有一点后续 👀</h2>
+          <p id="scene4PromptText">刚才那段之后，故事还没完全结束。</p>
+          <button id="playScene4" class="primary-button" type="button">继续看</button>
+        </section>
+
+        <section id="thanks" class="thanks-card" hidden>
+          <p class="sticker">♡ 谢谢你 ♡</p>
+          <h2>回答已经收好啦</h2>
+          <p>之后想补答，也可以回到问卷继续提交。</p>
+        </section>
+      </main>
+    </div>
+
+    <div id="videoLayer" class="video-layer" hidden>
+      <div class="video-shell" role="dialog" aria-modal="true" aria-labelledby="videoTitle">
+        <button id="skipVideo" class="video-skip-button" type="button">跳过</button>
+        <video id="sceneVideo" class="scene-video" playsinline muted autoplay preload="metadata"></video>
+        <div id="videoFallback" class="video-fallback" hidden>
+          <p id="videoTitle">点一下继续播放</p>
+          <button id="resumeVideo" class="primary-button" type="button">点一下继续播放</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="resultLayer" class="result-layer" hidden>
+      <div class="result-card" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+        <p id="resultBadge" class="result-badge">💌</p>
+        <h2 id="resultTitle">已经收到你的回答啦！</h2>
+        <p id="resultMessage">不过好像还有一段小剧场没有解锁……回答完全部问题，可以解锁隐藏结局 ♡</p>
+        <div id="resultLetter" class="result-letter" hidden>
+          <p>
+            <strong>收到回复版本：</strong>感谢爸妈的热心回答~同时记录下“独一无二”的小枕头们：
+          </p>
+          <p>
+            苏北张凌赫、重大官人、且夏、新传牛马、黑芝麻糊、酸菜牛肉面、xiaoxiao、谈够了没、八六子、假心、只吃七分饱、momo、番石榴不是石榴、momo、Chew chew、aishiwuha、响、都是俗人、静止洋芋、好运娇娇、momo、lin、我好懵逼呀。、贝果吐司、soyeant、xiaoxiao、好运降临me、微信用户、momo、加菲不加肥、我可以我能行、Irisme（zgk版、momo、Ri_lu.、aishiwuha、喵喵、miu、momo、旺仔牛奶、麦、momo、7、芝士海盐🍰、momo
+          </p>
+          <p>
+            <strong>未收到回复版本：</strong>
+          </p>
+          <p>
+            嗨，塞在一堆信中，感觉可能只有万分之一被回答的可能。毕竟扫码还是会让人有点担心会不会被窃取情报！但是我的技术并没有高到这种程度！！！从我做的五毛钱动画也看的出来吧！anyway要是没收到回复就让这封信留在一堆信里吧。至少有个小枕头努力过。孙老师不是说了嘛！做2分也是做…12分也是做！
+          </p>
+        </div>
+        <div id="resultActions" class="result-actions"></div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/questions.js"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>
