@@ -610,6 +610,38 @@ body.scene2-pending .submit-card {
   background: #120e10;
 }
 
+.video-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(243, 128, 36, 0.2), transparent 42%),
+    #120e10;
+  transition: opacity 180ms ease, visibility 180ms ease;
+}
+
+.video-loading.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.video-loading p {
+  margin: 0;
+  padding: 12px 16px;
+  color: #fffdf8;
+  font-size: 17px;
+  font-weight: 900;
+  background: rgba(255, 253, 248, 0.12);
+  border: 1px solid rgba(255, 253, 248, 0.2);
+  border-radius: 999px;
+  box-shadow: 0 14px 36px rgba(18, 14, 16, 0.28);
+  backdrop-filter: blur(10px);
+}
+
 .video-skip-button {
   position: absolute;
   top: max(12px, calc(8px + env(safe-area-inset-top)));

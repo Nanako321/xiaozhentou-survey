@@ -37,6 +37,7 @@
   const videoLayer = document.querySelector("#videoLayer");
   const sceneVideo = document.querySelector("#sceneVideo");
   const skipVideoButton = document.querySelector("#skipVideo");
+  const videoLoading = document.querySelector("#videoLoading");
   const videoFallback = document.querySelector("#videoFallback");
   const videoTitle = document.querySelector("#videoTitle");
   const resumeVideoButton = document.querySelector("#resumeVideo");
@@ -67,6 +68,7 @@
   let currentIdentityKey = "";
   let pendingDraft = null;
   let isRestoringDraft = false;
+  const preloadedVideos = {};
 
   function createOption(name, value, label, checked, index) {
     const optionId = `${name}_option_${index}`;
@@ -473,6 +475,14 @@
     playSceneVideo("scene1", goToQuestionnaire);
   }
 
+  function primeScene1Video() {
+    sceneVideo.preload = "auto";
+    sceneVideo.muted = true;
+    sceneVideo.playsInline = true;
+    sceneVideo.src = videoSources.scene1;
+    sceneVideo.load();
+  }
+
   function setupBackgroundMusic() {
     const randomTrack = backgroundTracks[Math.floor(Math.random() * backgroundTracks.length)];
     backgroundMusic.src = randomTrack;
@@ -525,15 +535,43 @@
     animationMusic.currentTime = 0;
   }
 
-  function resetVideoPlayer() {
+  function setVideoLoading(isLoading) {
+    videoLoading.classList.toggle("is-hidden", !isLoading);
+  }
+
+  function preloadSceneVideo(sceneId) {
+    if (!videoSources[sceneId] || preloadedVideos[sceneId]) return;
+
+    const video = document.createElement("video");
+    video.preload = "auto";
+    video.muted = true;
+    video.playsInline = true;
+    video.src = videoSources[sceneId];
+    video.load();
+    preloadedVideos[sceneId] = video;
+  }
+
+  function preloadNextScene(sceneId) {
+    if (sceneId === "scene1") preloadSceneVideo("scene2");
+    if (sceneId === "scene2") preloadSceneVideo("scene3");
+    if (sceneId === "scene3" && getAnsweredCount() === TOTAL_QUESTIONS) preloadSceneVideo("scene4");
+  }
+
+  function resetVideoPlayer(options = {}) {
+    const shouldClearSource = options.clearSource !== false;
     stopAnimationMusic();
     sceneVideo.pause();
-    sceneVideo.removeAttribute("src");
-    sceneVideo.load();
+    if (shouldClearSource) {
+      sceneVideo.removeAttribute("src");
+      sceneVideo.load();
+    }
+    sceneVideo.oncanplay = null;
+    sceneVideo.onloadeddata = null;
     sceneVideo.onended = null;
     sceneVideo.onerror = null;
     activeVideoScene = "";
     videoDone = false;
+    setVideoLoading(false);
     videoFallback.hidden = true;
     document.body.classList.remove("has-modal");
     videoLayer.hidden = true;
@@ -542,6 +580,7 @@
   function completeVideoScene(sceneId, onComplete) {
     if (videoDone || activeVideoScene !== sceneId) return;
     videoDone = true;
+    preloadNextScene(sceneId);
     resetVideoPlayer();
     onComplete();
     resumeBackgroundMusicAfterVideo();
@@ -572,19 +611,27 @@
   }
 
   function playSceneVideo(sceneId, onComplete) {
-    resetVideoPlayer();
+    const sourceAlreadyPrimed = sceneVideo.getAttribute("src") === videoSources[sceneId];
+    resetVideoPlayer({ clearSource: !sourceAlreadyPrimed });
     pauseBackgroundMusicForVideo();
     activeVideoScene = sceneId;
     videoDone = false;
     videoLayer.hidden = false;
     document.body.classList.add("has-modal");
-    sceneVideo.src = videoSources[sceneId];
-    sceneVideo.load();
+    setVideoLoading(true);
+    if (!sourceAlreadyPrimed) sceneVideo.src = videoSources[sceneId];
+    sceneVideo.preload = sceneId === "scene1" ? "auto" : "metadata";
+    if (!sourceAlreadyPrimed) sceneVideo.load();
 
     const finish = () => completeVideoScene(sceneId, onComplete);
 
+    sceneVideo.onloadeddata = () => setVideoLoading(false);
+    sceneVideo.oncanplay = () => setVideoLoading(false);
     sceneVideo.onended = finish;
-    sceneVideo.onerror = () => showVideoFallback("视频好像走丢了 🥲", "跳过继续");
+    sceneVideo.onerror = () => {
+      setVideoLoading(false);
+      showVideoFallback("视频好像走丢了 🥲", "跳过继续");
+    };
     skipVideoButton.onclick = finish;
     resumeVideoButton.onclick = () => {
       if (sceneVideo.error) {
@@ -867,6 +914,7 @@
 
   function init() {
     document.body.classList.add("scene2-pending");
+    primeScene1Video();
     setupBackgroundMusic();
     renderIdentity();
     renderQuestions();
