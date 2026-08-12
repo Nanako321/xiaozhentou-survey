@@ -56,7 +56,7 @@
     "audio/summer-presto-erhu.mp3"
   ];
   const backgroundMusic = new Audio();
-  const animationMusic = new Audio("audio/animation-bossa-lounge.mp3");
+  const animationMusic = new Audio();
   const backgroundVolume = 0.16;
   const animationVolume = 0.13;
   let activeVideoScene = "";
@@ -69,6 +69,8 @@
   let pendingDraft = null;
   let isRestoringDraft = false;
   const preloadedVideos = {};
+  let backgroundMusicPrepared = false;
+  let animationMusicPrepared = false;
 
   function createOption(name, value, label, checked, index) {
     const optionId = `${name}_option_${index}`;
@@ -484,17 +486,33 @@
   }
 
   function setupBackgroundMusic() {
-    const randomTrack = backgroundTracks[Math.floor(Math.random() * backgroundTracks.length)];
-    backgroundMusic.src = randomTrack;
     backgroundMusic.loop = true;
     backgroundMusic.volume = backgroundVolume;
-    backgroundMusic.preload = "auto";
+    backgroundMusic.preload = "none";
     animationMusic.loop = true;
     animationMusic.volume = animationVolume;
+    animationMusic.preload = "none";
+  }
+
+  function prepareBackgroundMusic() {
+    if (backgroundMusicPrepared) return;
+    const randomTrack = backgroundTracks[Math.floor(Math.random() * backgroundTracks.length)];
+    backgroundMusic.src = randomTrack;
+    backgroundMusic.preload = "auto";
+    backgroundMusic.load();
+    backgroundMusicPrepared = true;
+  }
+
+  function prepareAnimationMusic() {
+    if (animationMusicPrepared) return;
+    animationMusic.src = "audio/animation-bossa-lounge.mp3";
     animationMusic.preload = "auto";
+    animationMusic.load();
+    animationMusicPrepared = true;
   }
 
   function playBackgroundMusic() {
+    prepareBackgroundMusic();
     if (!backgroundMusic.src || !videoLayer.hidden) return;
     backgroundMusic.volume = backgroundVolume;
     backgroundMusic.play()
@@ -525,6 +543,7 @@
   }
 
   function playAnimationMusic() {
+    prepareAnimationMusic();
     animationMusic.currentTime = 0;
     animationMusic.volume = animationVolume;
     return animationMusic.play();
@@ -580,8 +599,9 @@
   function completeVideoScene(sceneId, onComplete) {
     if (videoDone || activeVideoScene !== sceneId) return;
     videoDone = true;
+    if (sceneId === "scene1") prepareBackgroundMusic();
     preloadNextScene(sceneId);
-    resetVideoPlayer();
+    resetVideoPlayer({ clearSource: false });
     onComplete();
     resumeBackgroundMusicAfterVideo();
   }
@@ -595,7 +615,6 @@
   function startScenePlayback() {
     videoFallback.hidden = true;
     sceneVideo.currentTime = 0;
-    animationMusic.currentTime = 0;
 
     sceneVideo.play().catch((error) => {
       console.error("Scene video playback failed", error);
@@ -604,7 +623,9 @@
       stopAnimationMusic();
       showVideoFallback("点一下开始小剧场", "点一下开始小剧场");
     });
+  }
 
+  function startAnimationMusicAfterVideoReady() {
     playAnimationMusic().catch((error) => {
       console.warn("Animation music autoplay blocked", error);
     });
@@ -624,9 +645,17 @@
     if (!sourceAlreadyPrimed) sceneVideo.load();
 
     const finish = () => completeVideoScene(sceneId, onComplete);
+    let hasHandledVideoReady = false;
 
-    sceneVideo.onloadeddata = () => setVideoLoading(false);
-    sceneVideo.oncanplay = () => setVideoLoading(false);
+    const handleVideoReady = () => {
+      if (hasHandledVideoReady) return;
+      hasHandledVideoReady = true;
+      setVideoLoading(false);
+      startAnimationMusicAfterVideoReady();
+    };
+    sceneVideo.onloadeddata = handleVideoReady;
+    sceneVideo.oncanplay = handleVideoReady;
+    if (sceneVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) handleVideoReady();
     sceneVideo.onended = finish;
     sceneVideo.onerror = () => {
       setVideoLoading(false);
