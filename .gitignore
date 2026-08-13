@@ -10,6 +10,8 @@ out/
 check-*.png
 scene*-v*.mp4
 !videos/scene*-web-v2.mp4
+edgeone-upload/
+xiaozhentou-edgeone-test.zip
 
 # Local logs and temporary files
 *.log
