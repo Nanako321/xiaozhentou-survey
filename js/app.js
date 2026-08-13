@@ -41,12 +41,14 @@
   const videoFallback = document.querySelector("#videoFallback");
   const videoTitle = document.querySelector("#videoTitle");
   const resumeVideoButton = document.querySelector("#resumeVideo");
+  const sceneStartPrompt = document.querySelector("#sceneStartPrompt");
+  const startScene1Button = document.querySelector("#startScene1");
   const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const videoSources = {
-    scene1: "videos/scene1.mp4",
-    scene2: "videos/scene2.mp4",
-    scene3: "videos/scene3.mp4",
-    scene4: "videos/scene4.mp4"
+    scene1: "videos/scene1-web-v2.mp4",
+    scene2: "videos/scene2-web-v2.mp4",
+    scene3: "videos/scene3-web-v2.mp4",
+    scene4: "videos/scene4-web-v2.mp4"
   };
   const backgroundTracks = [
     "audio/bieku-sunzheng.mp3",
@@ -56,9 +58,7 @@
     "audio/summer-presto-erhu.mp3"
   ];
   const backgroundMusic = new Audio();
-  const animationMusic = new Audio();
   const backgroundVolume = 0.16;
-  const animationVolume = 0.13;
   let activeVideoScene = "";
   let videoDone = false;
   let backgroundMusicBlocked = false;
@@ -70,7 +70,6 @@
   let isRestoringDraft = false;
   const preloadedVideos = {};
   let backgroundMusicPrepared = false;
-  let animationMusicPrepared = false;
 
   function createOption(name, value, label, checked, index) {
     const optionId = `${name}_option_${index}`;
@@ -477,9 +476,41 @@
     playSceneVideo("scene1", goToQuestionnaire);
   }
 
+  function openScene1StartPrompt() {
+    resetVideoPlayer({ clearSource: false });
+    pauseBackgroundMusicForVideo();
+    activeVideoScene = "scene1";
+    videoDone = false;
+    videoLayer.hidden = false;
+    document.body.classList.add("has-modal");
+    videoFallback.hidden = true;
+    sceneStartPrompt.hidden = true;
+    setVideoLoading(true);
+
+    const showStartPrompt = () => {
+      setVideoLoading(false);
+      sceneStartPrompt.hidden = false;
+    };
+
+    sceneVideo.onloadeddata = showStartPrompt;
+    sceneVideo.oncanplay = showStartPrompt;
+    sceneVideo.onerror = () => {
+      setVideoLoading(false);
+      showVideoFallback("视频好像走丢了 🥲", "跳过继续");
+    };
+    skipVideoButton.onclick = () => completeVideoScene("scene1", goToQuestionnaire);
+    resumeVideoButton.onclick = () => completeVideoScene("scene1", goToQuestionnaire);
+    startScene1Button.onclick = () => {
+      sceneVideo.muted = false;
+      playScene1();
+    };
+
+    if (sceneVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) showStartPrompt();
+  }
+
   function primeScene1Video() {
     sceneVideo.preload = "auto";
-    sceneVideo.muted = true;
+    sceneVideo.muted = false;
     sceneVideo.playsInline = true;
     sceneVideo.src = videoSources.scene1;
     sceneVideo.load();
@@ -489,9 +520,6 @@
     backgroundMusic.loop = true;
     backgroundMusic.volume = backgroundVolume;
     backgroundMusic.preload = "none";
-    animationMusic.loop = true;
-    animationMusic.volume = animationVolume;
-    animationMusic.preload = "none";
   }
 
   function prepareBackgroundMusic() {
@@ -501,14 +529,6 @@
     backgroundMusic.preload = "auto";
     backgroundMusic.load();
     backgroundMusicPrepared = true;
-  }
-
-  function prepareAnimationMusic() {
-    if (animationMusicPrepared) return;
-    animationMusic.src = "audio/animation-bossa-lounge.mp3";
-    animationMusic.preload = "auto";
-    animationMusic.load();
-    animationMusicPrepared = true;
   }
 
   function playBackgroundMusic() {
@@ -542,18 +562,6 @@
     }
   }
 
-  function playAnimationMusic() {
-    prepareAnimationMusic();
-    animationMusic.currentTime = 0;
-    animationMusic.volume = animationVolume;
-    return animationMusic.play();
-  }
-
-  function stopAnimationMusic() {
-    animationMusic.pause();
-    animationMusic.currentTime = 0;
-  }
-
   function setVideoLoading(isLoading) {
     videoLoading.classList.toggle("is-hidden", !isLoading);
   }
@@ -578,7 +586,6 @@
 
   function resetVideoPlayer(options = {}) {
     const shouldClearSource = options.clearSource !== false;
-    stopAnimationMusic();
     sceneVideo.pause();
     if (shouldClearSource) {
       sceneVideo.removeAttribute("src");
@@ -592,6 +599,7 @@
     videoDone = false;
     setVideoLoading(false);
     videoFallback.hidden = true;
+    sceneStartPrompt.hidden = true;
     document.body.classList.remove("has-modal");
     videoLayer.hidden = true;
   }
@@ -614,20 +622,14 @@
 
   function startScenePlayback() {
     videoFallback.hidden = true;
+    sceneStartPrompt.hidden = true;
     sceneVideo.currentTime = 0;
 
     sceneVideo.play().catch((error) => {
       console.error("Scene video playback failed", error);
       sceneVideo.pause();
       sceneVideo.currentTime = 0;
-      stopAnimationMusic();
       showVideoFallback("点一下开始小剧场", "点一下开始小剧场");
-    });
-  }
-
-  function startAnimationMusicAfterVideoReady() {
-    playAnimationMusic().catch((error) => {
-      console.warn("Animation music autoplay blocked", error);
     });
   }
 
@@ -639,8 +641,11 @@
     videoDone = false;
     videoLayer.hidden = false;
     document.body.classList.add("has-modal");
+    sceneStartPrompt.hidden = true;
     setVideoLoading(true);
     if (!sourceAlreadyPrimed) sceneVideo.src = videoSources[sceneId];
+    sceneVideo.muted = false;
+    sceneVideo.playsInline = true;
     sceneVideo.preload = sceneId === "scene1" ? "auto" : "metadata";
     if (!sourceAlreadyPrimed) sceneVideo.load();
 
@@ -651,7 +656,6 @@
       if (hasHandledVideoReady) return;
       hasHandledVideoReady = true;
       setVideoLoading(false);
-      startAnimationMusicAfterVideoReady();
     };
     sceneVideo.onloadeddata = handleVideoReady;
     sceneVideo.oncanplay = handleVideoReady;
@@ -954,7 +958,7 @@
       loading.classList.add("is-hidden");
       window.setTimeout(() => {
         loading.remove();
-        playScene1();
+        openScene1StartPrompt();
       }, 280);
     }, 520);
   }

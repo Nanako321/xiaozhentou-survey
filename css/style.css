@@ -660,7 +660,8 @@ body.scene2-pending .submit-card {
   backdrop-filter: blur(12px);
 }
 
-.video-fallback {
+.video-fallback,
+.scene-start-prompt {
   position: absolute;
   inset: 0;
   z-index: 2;
@@ -672,11 +673,13 @@ body.scene2-pending .submit-card {
   background: rgba(18, 14, 16, 0.72);
 }
 
-.video-fallback[hidden] {
+.video-fallback[hidden],
+.scene-start-prompt[hidden] {
   display: none;
 }
 
-.video-fallback p {
+.video-fallback p,
+.scene-start-prompt p {
   margin: 0;
   color: #fffdf8;
   font-size: 18px;

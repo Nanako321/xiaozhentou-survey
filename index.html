@@ -96,9 +96,13 @@
     <div id="videoLayer" class="video-layer" hidden>
       <div class="video-shell" role="dialog" aria-modal="true" aria-labelledby="videoTitle">
         <button id="skipVideo" class="video-skip-button" type="button">跳过</button>
-        <video id="sceneVideo" class="scene-video" playsinline muted autoplay preload="auto"></video>
+        <video id="sceneVideo" class="scene-video" playsinline preload="auto"></video>
         <div id="videoLoading" class="video-loading" aria-live="polite">
           <p>小剧场正在赶来… 🎬</p>
+        </div>
+        <div id="sceneStartPrompt" class="scene-start-prompt" hidden>
+          <p>🎬 小剧场准备好了</p>
+          <button id="startScene1" class="primary-button" type="button">点一下开始</button>
         </div>
         <div id="videoFallback" class="video-fallback" hidden>
           <p id="videoTitle">点一下继续播放</p>

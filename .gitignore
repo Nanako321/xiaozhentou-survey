@@ -9,6 +9,7 @@ out/
 **/out/
 check-*.png
 scene*-v*.mp4
+!videos/scene*-web-v2.mp4
 
 # Local logs and temporary files
 *.log
