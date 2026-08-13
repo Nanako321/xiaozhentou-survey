@@ -41,6 +41,7 @@
   const videoFallback = document.querySelector("#videoFallback");
   const videoTitle = document.querySelector("#videoTitle");
   const resumeVideoButton = document.querySelector("#resumeVideo");
+  const fallbackSkipVideoButton = document.querySelector("#fallbackSkipVideo");
   const sceneStartPrompt = document.querySelector("#sceneStartPrompt");
   const startScene1Button = document.querySelector("#startScene1");
   const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -70,6 +71,7 @@
   let isRestoringDraft = false;
   const preloadedVideos = {};
   let backgroundMusicPrepared = false;
+  let playbackTimeoutId = 0;
 
   function createOption(name, value, label, checked, index) {
     const optionId = `${name}_option_${index}`;
@@ -484,16 +486,10 @@
     videoLayer.hidden = false;
     document.body.classList.add("has-modal");
     videoFallback.hidden = true;
-    sceneStartPrompt.hidden = true;
-    setVideoLoading(true);
+    fallbackSkipVideoButton.hidden = true;
+    sceneStartPrompt.hidden = false;
+    setVideoLoading(false);
 
-    const showStartPrompt = () => {
-      setVideoLoading(false);
-      sceneStartPrompt.hidden = false;
-    };
-
-    sceneVideo.onloadeddata = showStartPrompt;
-    sceneVideo.oncanplay = showStartPrompt;
     sceneVideo.onerror = () => {
       setVideoLoading(false);
       showVideoFallback("视频好像走丢了 🥲", "跳过继续");
@@ -501,19 +497,20 @@
     skipVideoButton.onclick = () => completeVideoScene("scene1", goToQuestionnaire);
     resumeVideoButton.onclick = () => completeVideoScene("scene1", goToQuestionnaire);
     startScene1Button.onclick = () => {
-      sceneVideo.muted = false;
+      sceneStartPrompt.hidden = true;
+      setVideoLoading(true);
       playScene1();
     };
-
-    if (sceneVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) showStartPrompt();
   }
 
   function primeScene1Video() {
     sceneVideo.preload = "auto";
-    sceneVideo.muted = false;
+    sceneVideo.muted = true;
     sceneVideo.playsInline = true;
-    sceneVideo.src = videoSources.scene1;
-    sceneVideo.load();
+    if (sceneVideo.getAttribute("src") !== videoSources.scene1) {
+      sceneVideo.src = videoSources.scene1;
+      sceneVideo.load();
+    }
   }
 
   function setupBackgroundMusic() {
@@ -566,6 +563,20 @@
     videoLoading.classList.toggle("is-hidden", !isLoading);
   }
 
+  function clearPlaybackTimeout() {
+    if (!playbackTimeoutId) return;
+    window.clearTimeout(playbackTimeoutId);
+    playbackTimeoutId = 0;
+  }
+
+  function armPlaybackTimeout(sceneId, onSlow) {
+    clearPlaybackTimeout();
+    playbackTimeoutId = window.setTimeout(() => {
+      if (videoDone || activeVideoScene !== sceneId || videoLayer.hidden || videoLoading.classList.contains("is-hidden")) return;
+      onSlow();
+    }, 12000);
+  }
+
   function preloadSceneVideo(sceneId) {
     if (!videoSources[sceneId] || preloadedVideos[sceneId]) return;
 
@@ -586,19 +597,21 @@
 
   function resetVideoPlayer(options = {}) {
     const shouldClearSource = options.clearSource !== false;
+    clearPlaybackTimeout();
     sceneVideo.pause();
     if (shouldClearSource) {
       sceneVideo.removeAttribute("src");
       sceneVideo.load();
     }
-    sceneVideo.oncanplay = null;
-    sceneVideo.onloadeddata = null;
+    sceneVideo.onplaying = null;
+    sceneVideo.ontimeupdate = null;
     sceneVideo.onended = null;
     sceneVideo.onerror = null;
     activeVideoScene = "";
     videoDone = false;
     setVideoLoading(false);
     videoFallback.hidden = true;
+    fallbackSkipVideoButton.hidden = true;
     sceneStartPrompt.hidden = true;
     document.body.classList.remove("has-modal");
     videoLayer.hidden = true;
@@ -614,27 +627,53 @@
     resumeBackgroundMusicAfterVideo();
   }
 
-  function showVideoFallback(message, buttonText) {
+  function showVideoFallback(message, buttonText, options = {}) {
+    clearPlaybackTimeout();
+    setVideoLoading(false);
+    sceneStartPrompt.hidden = true;
     videoTitle.textContent = message;
     resumeVideoButton.textContent = buttonText;
+    fallbackSkipVideoButton.textContent = options.skipText || "跳过继续";
+    fallbackSkipVideoButton.hidden = !options.showSkip;
     videoFallback.hidden = false;
   }
 
-  function startScenePlayback() {
+  function startScenePlayback(sceneId, onSlow) {
     videoFallback.hidden = true;
+    fallbackSkipVideoButton.hidden = true;
     sceneStartPrompt.hidden = true;
-    sceneVideo.currentTime = 0;
+    setVideoLoading(true);
+    sceneVideo.muted = false;
+    sceneVideo.playsInline = true;
+    if (!sceneVideo.getAttribute("src") && videoSources[sceneId]) sceneVideo.src = videoSources[sceneId];
+    if (sceneVideo.readyState === HTMLMediaElement.HAVE_NOTHING) sceneVideo.load();
+    armPlaybackTimeout(sceneId, onSlow);
 
-    sceneVideo.play().catch((error) => {
+    try {
+      sceneVideo.currentTime = 0;
+    } catch (error) {
+      console.warn("Scene video could not seek to start", error);
+    }
+
+    const playPromise = sceneVideo.play();
+    if (!playPromise?.catch) return;
+
+    playPromise.catch((error) => {
+      clearPlaybackTimeout();
       console.error("Scene video playback failed", error);
       sceneVideo.pause();
-      sceneVideo.currentTime = 0;
-      showVideoFallback("点一下开始小剧场", "点一下开始小剧场");
+      try {
+        sceneVideo.currentTime = 0;
+      } catch (seekError) {
+        console.warn("Scene video could not reset after playback failure", seekError);
+      }
+      showVideoFallback("点一下开始小剧场", "点一下继续播放");
     });
   }
 
   function playSceneVideo(sceneId, onComplete) {
     const sourceAlreadyPrimed = sceneVideo.getAttribute("src") === videoSources[sceneId];
+    const shouldLoadVideo = !sourceAlreadyPrimed || sceneVideo.readyState === HTMLMediaElement.HAVE_NOTHING;
     resetVideoPlayer({ clearSource: !sourceAlreadyPrimed });
     pauseBackgroundMusicForVideo();
     activeVideoScene = sceneId;
@@ -647,25 +686,31 @@
     sceneVideo.muted = false;
     sceneVideo.playsInline = true;
     sceneVideo.preload = sceneId === "scene1" ? "auto" : "metadata";
-    if (!sourceAlreadyPrimed) sceneVideo.load();
+    if (shouldLoadVideo) sceneVideo.load();
 
     const finish = () => completeVideoScene(sceneId, onComplete);
-    let hasHandledVideoReady = false;
-
-    const handleVideoReady = () => {
-      if (hasHandledVideoReady) return;
-      hasHandledVideoReady = true;
-      setVideoLoading(false);
+    const showSlowFallback = () => {
+      sceneVideo.pause();
+      showVideoFallback("视频加载有点慢 🥲", "重新播放", { showSkip: true });
     };
-    sceneVideo.onloadeddata = handleVideoReady;
-    sceneVideo.oncanplay = handleVideoReady;
-    if (sceneVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) handleVideoReady();
+
+    const handlePlaybackStarted = () => {
+      clearPlaybackTimeout();
+      setVideoLoading(false);
+      videoFallback.hidden = true;
+      fallbackSkipVideoButton.hidden = true;
+    };
+    sceneVideo.onplaying = handlePlaybackStarted;
+    sceneVideo.ontimeupdate = () => {
+      if (!sceneVideo.paused && sceneVideo.currentTime > 0) handlePlaybackStarted();
+    };
     sceneVideo.onended = finish;
     sceneVideo.onerror = () => {
-      setVideoLoading(false);
+      clearPlaybackTimeout();
       showVideoFallback("视频好像走丢了 🥲", "跳过继续");
     };
     skipVideoButton.onclick = finish;
+    fallbackSkipVideoButton.onclick = finish;
     resumeVideoButton.onclick = () => {
       if (sceneVideo.error) {
         finish();
@@ -673,10 +718,10 @@
       }
 
       videoFallback.hidden = true;
-      startScenePlayback();
+      startScenePlayback(sceneId, showSlowFallback);
     };
 
-    startScenePlayback();
+    startScenePlayback(sceneId, showSlowFallback);
   }
 
   function unlockQuestionsAfterScene() {
